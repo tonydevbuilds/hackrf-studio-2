@@ -37,6 +37,12 @@ Contents: [Using each tab](#using-each-tab) · [Transmit](#transmit) · [Tips an
 
 **🌙 Overnight log** (Tools menu): tick what to listen to (planes, ships, drones, sensors, balloons, ACARS, or a group of the frequency list), how long each turn lasts and when to stop. One radio does one job at a time, so they take turns. With nothing ticked it stays on what you're listening to. In the morning you get a summary: what was heard, when it was busiest, and anything new. It's saved with the full log (CSV) in the *Overnight* folder of your recordings. The PC is kept awake; a laptop still sleeps when you close its lid.
 
+**🗓 Scan on a schedule** (Scanner tab): *Add…* a time, every day or on one date, and the group to scan. The app has to be open. Every hit goes into a daily CSV file (*Open logs*). It doesn't start during an update or while the overnight log runs.
+
+**⭐ My signals**: once you know what a signal is, press *Save to My signals…* in the identify or mystery signal window. Next time it's recognized by its shape; saving more examples under the same name helps. *My signals…* in the History tab renames, deletes and exports them. No codes are kept.
+
+**⛰ 3D waterfall** (GPU edition): under Display, set *Scope* to *3D waterfall*. Drag to turn it, wheel to zoom, *Orbit* to let it circle, ⛶ for a big window.
+
 **🧩 Plugins** (Tools menu): decoders written by other people. Put the `.py` file in the plugins folder (*Open the folder*), then switch it on. **A plugin is a program and can do anything on your PC, so only use ones you trust.** Each one is off until you allow it, and off again if its file changes. One that crashes or is too slow is stopped. To write your own, see [PLUGINS.md](PLUGINS.md).
 
 **Scanner tab**: pick a group of the frequency list (or *Custom range*), set how strong a signal must be (dB above the noise) and how long to wait after it stops, then **▶ Start scanning**. Channels that fit in the sample rate are checked together, so a higher sample rate (10 to 20 Msps) scans wide groups much faster. *Hold* stays, *Skip* ignores a channel for 10 s, *Lock out* ignores it until you restart. Double-click a hit to listen. You can also right-click a group or a range in the frequency list and choose *Scan*.

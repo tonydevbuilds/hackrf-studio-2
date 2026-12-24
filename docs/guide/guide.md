@@ -329,6 +329,22 @@ The **Tools** section (the tab on the right) holds alerts, the phone remote and 
 3. Set when to stop, then click **Start**. Leave the app open. A laptop still sleeps if you close its lid.
 4. In the morning a summary shows what was heard, when it was busiest and what was new. The full log is in the **Overnight** folder of your recordings.
 
+**Scan on a schedule**
+
+1. Open **Scanner** and find **Scan on a schedule**.
+2. Click **Add…**. Pick every day or one date, the times, and the group to scan.
+3. Leave the app open. Every hit goes into a daily file, and **Open logs** shows them.
+
+**My signals: teach the app a signal**
+
+1. When you know what a signal is, identify it or press **Mystery signal**, then click **Save to My signals…** and give it a name.
+2. Next time, the app says it looks like your saved signal. It keeps only the signal's shape, never a code.
+
+**3D waterfall (GPU edition)**
+
+1. Under **Display**, set **Scope** to **3D waterfall**.
+2. Drag to turn it and use the wheel to zoom. **⛶** opens it in its own big window.
+
 **Plugins**
 
 A plugin is a decoder somebody else wrote. It can do anything on your PC, so only use ones you trust.

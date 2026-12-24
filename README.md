@@ -34,6 +34,7 @@ They install side by side, and each updates only from its own repo. Version 2 st
 - **Auto tune**: *Snap to signal* (S) and *Jump to strongest* (J), plus a tagged, saved **lockout list** (L) of frequencies they should skip
 - **Mystery signal** (I): goes to the strongest signal around and says what it probably is
 - **Macros**: save a whole setup and bring it back with one key
+- **Scheduled scans** with a daily log, and **My signals**: save a signal you know and the app recognizes it next time
 - **Overnight log**: listens while you sleep and shows a morning summary of what it heard
 - **819 built-in frequencies** in 24 groups (FM, airband, NOAA weather, marine, FRS/GMRS, MURS, CB, ham VHF/UHF and HF, satellites, public-safety interop, rail, IoT, TV, Wi-Fi, drones and FPV, cellular…), searchable, plus your own list (import/export Excel or CSV)
 - **Scanner** for any group or custom range (hold, skip, lock out, CSV log) and a **band survey** from 1 MHz to 6 GHz with `hackrf_sweep`
