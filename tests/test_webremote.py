@@ -717,6 +717,12 @@ const { chromium } = require('playwright');
     await page.waitForSelector('#receivers button');
     await page.click('#receivers button');
     await page.click('#audioBtn');
+    await page.click('#snapBtn');
+    await page.click('#mysteryBtn');
+    await page.locator('#macros button').nth(1).click();
+    await page.click('#nightBtn');
+    out.extras = await page.evaluate(() => ['mystery', 'macros', 'nightText'].map((i) => document.getElementById(i).textContent));
+    out.injected += await page.evaluate(() => document.querySelectorAll('#macros img').length);
     await page.waitForTimeout(600);
     out.audioBtn = await page.textContent('#audioBtn');
     const map = await ctx.newPage();
@@ -753,6 +759,8 @@ def test_page_in_headless_chromium():
     stop = threading.Event()
     srv.push_state({"freq": 145.5e6, "mode": "NFM", "bw": 12.5e3, "lna": 16, "vga": 20, "amp": False,
                     "running": True, "status": "Listening", "receivers": {"adsb": False},
+                    "macros": ["Quiet", "<img src=x>Night"], "mystery": "100.1000 MHz: probably radio",
+                    "night": {"on": True, "until": "7:00 AM", "text": "Heard 6 aircraft."},
                     "receiver_labels": {"adsb": "ADS-B <img src=x onerror=alert(1)>"}})
     srv.push_presets([{"name": "NOAA weather <img src=x onerror=alert(1)>", "freq": 162.55e6, "mode": "NFM",
                        "group": "Weather"}, {"name": "2 m calling", "freq": 146.52e6, "mode": "NFM", "group": "Ham"}])
@@ -791,6 +799,11 @@ def test_page_in_headless_chromium():
         assert {"cmd": "mode", "mode": "AM"} in cmds
         assert any(c["cmd"] == "preset" and c["freq"] == 162.55e6 and c["mode"] == "NFM" for c in cmds)
         assert {"cmd": "receiver", "name": "adsb", "on": True} in cmds, names
+        for c in ({"cmd": "snap"}, {"cmd": "mystery"}, {"cmd": "night", "on": False},
+                  {"cmd": "macro", "index": 1, "name": "<img src=x>Night"}):
+            assert c in cmds, (c, cmds)
+        assert "probably radio" in out["extras"][0] and "Quiet" in out["extras"][1], out["extras"]
+        assert out["extras"][2] == "Running until 7:00 AM. Heard 6 aircraft."
         assert srv.audio_listeners() == 0      # the browser closed
     finally:
         stop.set()

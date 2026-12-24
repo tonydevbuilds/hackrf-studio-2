@@ -39,6 +39,7 @@ from .app_drones import DronesMixin
 from .app_sweeps import SweepsMixin
 from .app_radio import RadioMixin
 from .app_assistant import AssistantMixin
+from .app_extras import ExtrasMixin
 
 
 STEPS = [("1 kHz", 1e3), ("5 kHz", 5e3), ("6.25 kHz", 6.25e3), ("8.33 kHz", 8.333e3),
@@ -64,7 +65,7 @@ class FrequencyBox(QtWidgets.QDoubleSpinBox):
 
 
 class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin, SweepsMixin, RadioMixin,
-                 AssistantMixin, QtWidgets.QMainWindow):
+                 ExtrasMixin, AssistantMixin, QtWidgets.QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"{edition.APP_NAME} {__version__}")
@@ -147,6 +148,7 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
         self._build_menu()
         self._build_assistant()
         self._build_status()
+        self._build_extras()
         self._default_layout = (self.saveState(), self.size())
         self._load_settings()
         self.src_combo.currentIndexChanged.connect(self.on_radio_changed)
@@ -260,6 +262,12 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
         at.addWidget(self.snap_btn)
         at.addWidget(self.strong_btn)
         f.addRow(at)
+        self.mystery_btn = QtWidgets.QPushButton("❓ Mystery signal")
+        self.mystery_btn.setToolTip("Go to the strongest signal on screen and say what it probably is (shortcut I).\n"
+                                    "Press again for the next strongest.")
+        self.mystery_btn.setShortcut("I")
+        self.mystery_btn.clicked.connect(lambda: self.on_mystery())
+        f.addRow(self.mystery_btn)
         # auto-tune lockouts: frequencies Snap / Jump skip (saved in lockouts.json, tagged)
         from . import lockout as _lockout
         from .lockout_view import lockout_file
@@ -507,6 +515,10 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
         t.addAction("Identify the signal I'm tuned to", self.identify_here)
         t.addAction("Antenna length calculator…", self.on_antenna_calculator)
         t.addSeparator()
+        self.macro_menu = t.addMenu("Macros")
+        self.night_action = t.addAction("Overnight log…", self.on_night)
+        t.addAction("Plugins…", self.on_plugins)
+        t.addSeparator()
         t.addAction("Restore default settings…", self.on_restore_defaults)
         t.addSeparator()
         t.addAction("GPU acceleration…", self.on_gpu_dialog)
@@ -668,13 +680,13 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
                 if self.tracker.home:
                     src.adsb_home = self.tracker.home
         except SourceError as e:
-            QtWidgets.QMessageBox.warning(self, "Can't start", str(e))
+            self._tell("Can't start", str(e), warn=True)
             self.start_btn.blockSignals(True)
             self.start_btn.setChecked(False)
             self.start_btn.blockSignals(False)
             return
         except Exception as e:
-            QtWidgets.QMessageBox.critical(self, "Can't start", f"{type(e).__name__}: {e}")
+            self._tell("Can't start", f"{type(e).__name__}: {e}", warn=True)
             self.start_btn.blockSignals(True)
             self.start_btn.setChecked(False)
             self.start_btn.blockSignals(False)
@@ -803,7 +815,7 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
         self._stop_extra()
         src = self.engine.source
         if isinstance(src, FileSource):
-            QtWidgets.QMessageBox.information(self, "Scanner", "Close the recording to scan with the HackRF.")
+            self._tell("Scanner", "Close the recording to scan with the HackRF.")
             self.scanner_view.set_running(None)
             return
         if self.engine.adsb is not None:
@@ -893,7 +905,7 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
                 msg += ("\n\nThe HackRF stalled several times in a row. Try: plug it straight into a USB port "
                         "on the computer (not a hub or front-panel port), use a shorter cable, close any other "
                         "program using it (GNU Radio, SDR#, the Digital TV tab), then press Start.")
-            QtWidgets.QMessageBox.warning(self, "Radio stopped", msg)
+            self._tell("Radio stopped", msg, warn=True)
             return
         self._ticks += 1
         self._tick_drone_modes()
@@ -906,6 +918,8 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
                 self._tick_v06()
         if self.remote is not None:
             self._tick_remote()
+        if self.night is not None and self._ticks % 30 == 0:
+            self._tick_night()
         if self._ticks % 30 == 0:
             self._tick_alerts()
         if self._ticks % 15 == 0 and (e.adsb is not None or e.ais is not None or e.drones is not None
@@ -928,6 +942,7 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
             for t, kind, _text, kw in events:
                 if kw.get("picture") is not None and kw["done"]:
                     self._save_radio_picture(t, kind, kw)
+            self._note_events(events)
             if self.decoders.add_events(events):
                 self.status("Weather alert received: see the Decoders tab", 15000)
                 i = self.tabs.indexOf(self.decoders)
@@ -1002,6 +1017,7 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
             return
         self._stop_transmit()
         self.assistant.shutdown()
+        self.stop_night(show=False)
         self.stop_flowgraph()
         if getattr(self, "tv", None) is not None:
             self.tv.stop()

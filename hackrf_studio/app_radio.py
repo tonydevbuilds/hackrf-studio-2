@@ -40,7 +40,7 @@ class RadioMixin:
         p = self._radio_profile()
         why = p.can(center, fs) if p is not None else None
         if why:
-            QtWidgets.QMessageBox.information(self, what, f"{what} {why}.\n\nA HackRF One can do it.")
+            self._tell(what, f"{what} {why}.\n\nA HackRF One can do it.")
             return False
         return True
 
@@ -389,30 +389,38 @@ class RadioMixin:
         self.status(f"Snapped to {f / 1e6:.6f} MHz.", 5000)
 
     def on_strongest(self):
+        f = self._find_strongest()
+        if f is None:
+            if self._spec_now() is not None:
+                self.status("Auto tune: nothing stands out above the noise"
+                            + (" (lockouts skipped)." if self._lockout_ranges() else "."), 5000)
+            return
+        self.freq_box.setValue(f / 1e6)
+        self.status(f"Jumped to the strongest signal: {f / 1e6:.6f} MHz.", 5000)
+
+    def _find_strongest(self, include_tuned: bool = False, again_s: float = 8.0) -> float | None:
+        """The strongest signal on screen, then the next one each time this is asked again within
+        `again_s`. Skips lockouts and, unless `include_tuned`, what's tuned now."""
         from . import autotune
         s = self._spec_now()
         if s is None:
-            return
+            return None
         bw = max(25e3, float(self.bw_combo.currentData() or 25e3))
         tuned = self.freq_box.value() * 1e6
         now = time.time()
-        if now - self._strong_t > 8.0:              # a fresh run of presses
+        if now - self._strong_t > again_s:              # a fresh run of presses
             self._strong_seen = []
         self._strong_t = now
         locks = self._lockout_ranges()
         # pressed again: also skip the ones already visited, so it walks down the list
-        f = autotune.strongest(s[0], s[1], s[2], avoid=tuned, avoid_hz=bw,
+        f = autotune.strongest(s[0], s[1], s[2], avoid=None if include_tuned else tuned, avoid_hz=bw,
                                lockouts=locks + self._strong_seen)
         if f is None and self._strong_seen:          # visited them all: start over (lockouts still apply)
             self._strong_seen = []
             f = autotune.strongest(s[0], s[1], s[2], avoid=tuned, avoid_hz=bw, lockouts=locks)
-        if f is None:
-            self.status("Auto tune: nothing stands out above the noise"
-                        + (" (lockouts skipped)." if locks else "."), 5000)
-            return
-        self._strong_seen += [(tuned - bw, tuned + bw), (f - bw, f + bw)]
-        self.freq_box.setValue(f / 1e6)
-        self.status(f"Jumped to the strongest signal: {f / 1e6:.6f} MHz.", 5000)
+        if f is not None:
+            self._strong_seen += [(tuned - bw, tuned + bw), (f - bw, f + bw)]
+        return f
 
     # auto-tune lockouts
     def _lockout_ranges(self) -> list[tuple[float, float]]:

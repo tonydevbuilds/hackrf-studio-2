@@ -32,6 +32,9 @@ They install side by side, and each updates only from its own repo. Version 2 st
 - Opens on **FM radio** when a HackRF is plugged in, so there's something to see straight away
 - **Listen** to wideband FM (broadcast), narrowband FM, AM, USB/LSB and CW, with squelch and volume
 - **Auto tune**: *Snap to signal* (S) and *Jump to strongest* (J), plus a tagged, saved **lockout list** (L) of frequencies they should skip
+- **Mystery signal** (I): goes to the strongest signal around and says what it probably is
+- **Macros**: save a whole setup and bring it back with one key
+- **Overnight log**: listens while you sleep and shows a morning summary of what it heard
 - **819 built-in frequencies** in 24 groups (FM, airband, NOAA weather, marine, FRS/GMRS, MURS, CB, ham VHF/UHF and HF, satellites, public-safety interop, rail, IoT, TV, Wi-Fi, drones and FPV, cellular…), searchable, plus your own list (import/export Excel or CSV)
 - **Scanner** for any group or custom range (hold, skip, lock out, CSV log) and a **band survey** from 1 MHz to 6 GHz with `hackrf_sweep`
 - **Frequency correction** (ppm) for a radio whose crystal is a little off
@@ -93,12 +96,15 @@ They install side by side, and each updates only from its own repo. Version 2 st
 - **Two engines, your choice**: a built-in guide with no AI, or a small AI that runs on your PC (optional 2.5 GB download, works offline)
 
 ### 📱 Phone remote
-- Use the app from your phone's browser on the same Wi-Fi: spectrum, tuning, presets, receivers, gains, the live map and audio. **Scan the QR code** to open it and log in (a one-time code, valid 10 minutes); a PIN keeps others out
+- Use the app from your phone's browser on the same Wi-Fi: spectrum, tuning, presets, receivers, gains, the live map, macros, decoded messages, the overnight log and audio. The phone can't transmit. **Scan the QR code** to open it and log in (a one-time code, valid 10 minutes); a PIN keeps others out
 
 ### ⚡ GPU edition
 - **HackRF Studio 2 GPU** moves the heavy work (waterfall, listening filters, the multi-channel filter bank behind trunking, ACARS, railroad and the trunk scanner, FPV video) to an NVIDIA graphics card, after timing each job on the card and on the processor and using the faster one
 - Manual **Processor / GPU split** per task, a balance slider and a GPU memory cap, with live **CPU and GPU monitors** on the status bar
 - Richer visuals: FFT up to 65536 points, faster waterfall, smooth GPU persistence and a **3D waterfall**
+
+### 🧩 Plugins
+- Add decoders other people wrote, or [write your own](docs/PLUGINS.md) in a few lines of Python. Each one is off until you allow it
 
 ### 🔌 Other radios and a simulator
 - RTL-SDR, Airspy R2/Mini and HF+, SDRplay, LimeSDR, ADALM-Pluto and bladeRF work too; tabs a radio can't handle are greyed out

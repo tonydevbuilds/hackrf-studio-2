@@ -15,6 +15,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox")
 
 from PySide6 import QtCore, QtWidgets
+from PySide6.QtTest import QTest
 
 from hackrf_studio import localai, transmit, txlaw
 from hackrf_studio.assistant import Context, Guide, words
@@ -33,7 +34,8 @@ def test_common_questions_find_the_right_topic():
             "decode pagers": "pagers", "how do I read my electric meter": "meters", "tire pressure": "sensors",
             "how do I clone my key fob": "fob", "make the text bigger": "looks", "truckers": "cb", "wifi": "hotspots",
             "how do I transmit": "transmit", "send my garage remote from a flipper file": "txremote",
-            "find hidden cameras": "cameras", "search for weather balloons": "sonde", "slow scan tv": "sstv",
+            "find hidden cameras": "cameras", "search for weather balloons": "sonde", "slow scan tv": "sstv", "log planes while I sleep": "night",
+            "save my settings to a hotkey": "macros", "go to a mystery signal": "mystery", "install a plugin": "plugins",
             "how do I read text messages from phones nearby": "pagers", "how do I turn off the hiss": "squelch", "switch to the ai": "ai", "what do the patterns mean": "pattern"}
     wrong = {q: G.answer(q, CTX).topics for q, t in want.items() if G.answer(q, CTX).topics[:1] != [t]}
     assert not wrong, wrong
@@ -190,7 +192,8 @@ def test_button_names_in_the_answers_exist():
         Check for update|Turn on remote access|Reset layout|GPU acceleration|Antenna length calculator|Start weather fax now|
         Start finding|Name this remote|Open .sub file|Turn on transmit|My own remote|Send|Stop sending|Windows Location|
         Save current|Frequency correction|RF amp|Mute|Squelch|Floor|Ceiling|Hold|Skip|Lock out|Any signal|
-        Hidden cameras|Wi-Fi hotspots|End-of-Train|Railroad channels|Activity|Remote frequency finder|Answers from"""
+        Hidden cameras|Wi-Fi hotspots|End-of-Train|Railroad channels|Activity|Remote frequency finder|Answers from|Mystery signal|Macros|
+        Save the current setup as a macro|Edit macros and keys|Overnight log|Plugins"""
     missing = [n for n in re.sub(r"\s+", " ", names).split("|") if n.strip().lower() not in shown]
     assert not missing, missing
 
@@ -208,6 +211,9 @@ def test_panel_answers_and_buttons_act():
     w.open_assistant()
     app.processEvents()
     assert w.assistant_dock.isVisible()
+    f = w.freq_box.value()
+    QTest.keyClicks(v.edit, "i j s m l ")                       # letters that are shortcuts elsewhere
+    assert v.edit.text() == "i j s m l " and w.freq_box.value() == f and not w._mystery_timer.isActive()
     v.edit.setText("where is squelch")
     v.on_ask()
     last = v.log.itemAt(v.log.count() - 2).widget()

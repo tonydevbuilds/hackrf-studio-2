@@ -73,6 +73,7 @@ jobs:
           python tests/test_hamdecoders.py
           python tests/test_transmit.py
           python tests/test_assistant.py
+          python tests/test_extras.py
           python tests/test_gpu.py
           python tests/test_gpu_controls.py
 

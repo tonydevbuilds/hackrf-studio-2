@@ -27,8 +27,7 @@ class ReceiversMixin:
         src = self.engine.source
         if isinstance(src, FileSource):
             if not AdsbReceiver.supported(src.sample_rate, src.center_freq):
-                QtWidgets.QMessageBox.warning(
-                    self, "ADS-B", "This recording isn't centred on 1090 MHz at 2, 4 or 8 Msps, "
+                self._tell_warn("ADS-B", "This recording isn't centred on 1090 MHz at 2, 4 or 8 Msps, "
                     "so it can't be decoded. Close it to use the HackRF.")
                 self.aircraft.set_running(False)
                 return
@@ -85,8 +84,7 @@ class ReceiversMixin:
         src = self.engine.source
         if isinstance(src, FileSource):
             if not AisReceiver.supported(src.sample_rate, src.center_freq):
-                QtWidgets.QMessageBox.warning(
-                    self, "AIS", "This recording doesn't include both AIS channels (161.975 and 162.025 MHz). "
+                self._tell_warn("AIS", "This recording doesn't include both AIS channels (161.975 and 162.025 MHz). "
                     "Close it to use the HackRF.")
                 self.aircraft.set_ais_running(False)
                 return
@@ -405,7 +403,7 @@ class ReceiversMixin:
                 log_dir=os.path.join(self.dir_edit.text(), "Trunking"),
                 fixed_center=src0.center_freq if fixed else None, fixed_fs=src0.sample_rate if fixed else None)
         except ValueError as e:
-            QtWidgets.QMessageBox.information(self, "Trunk scanner", str(e))
+            self._tell("Trunk scanner", str(e))
             self.tscan.set_running(None)
             return
         if self._start_extra("trunkscan", eng.center, eng.fs, gains=TS.GAINS) is None:
@@ -423,7 +421,7 @@ class ReceiversMixin:
         src = self._start_extra("ccfind", f.first_center, fs, gains=TS.GAINS)
         if src is None or isinstance(src, FileSource):
             if isinstance(src, FileSource):
-                QtWidgets.QMessageBox.information(self, "Find control channels",
+                self._tell("Find control channels",
                                                   "Finding control channels needs the live radio, not a recording.")
             self.tscan.set_finder(None)
             return
@@ -436,8 +434,8 @@ class ReceiversMixin:
         try:
             center, fs, planned = p25.plan_tuning(list(chans), self._rates())
         except ValueError as e:
-            QtWidgets.QMessageBox.information(
-                self, "Trunking", "Those control channels are too far apart to hear at the same time "
+            self._tell(
+                "Trunking", "Those control channels are too far apart to hear at the same time "
                 f"(the radio covers {max(self._rates()) * 0.8 / 1e6:g} MHz at once). Remove the ones furthest "
                 f"from the others, or run them as separate groups.\n\n({e})")
             self.trunk.set_running(False)
@@ -450,7 +448,7 @@ class ReceiversMixin:
         try:
             center, fs, ch = E.plan_tuning(list(kinds), self._rates())
         except ValueError as e:
-            QtWidgets.QMessageBox.information(self, "End-of-Train", str(e))
+            self._tell("End-of-Train", str(e))
             self.rail.eot.set_running(False)
             return
         self._start_planned("eot", self.rail.eot, center, fs, ch, lambda fs_, c: E.EotReceiver(fs_, c),
@@ -461,7 +459,7 @@ class ReceiversMixin:
         try:
             center, fs, ch = RR.plan_tuning(req["channels"], self._rates())
         except ValueError as e:
-            QtWidgets.QMessageBox.information(self, "Railroad", str(e))
+            self._tell("Railroad", str(e))
             self.rail.channels.set_running(False)
             return
         self._start_planned("rail", self.rail.channels, center, fs, ch, lambda fs_, c: RR.DefectDetectorRecorder(
@@ -627,17 +625,42 @@ class ReceiversMixin:
         if isinstance(res, dict):
             self._show_identified(res)
         else:
-            QtWidgets.QMessageBox.information(self, "Identify", res)
+            self._tell("Identify", res)
 
-    def _show_identified(self, res: dict):
+    def _identify(self, f: float) -> dict | None:
+        """What sigid makes of the last few seconds at `f`; None without enough of them."""
         from . import sigid
-        self._last_sigid = (float(res.get("freq") or self.engine.listen_freq or 0.0), res)   # lockout tags
+        e = self.engine
+        bw = max(25e3, float(self._bandwidth() or 25e3))
+        t1 = time.time()
+        # 2.5 s back, so short bursts (meters, remotes, sensors) are caught; shorter if that's all there is
+        got = None
+        rate = float(getattr(e.source, "sample_rate", 2e6) or 2e6)
+        longest = max(0.6, min(2.6, 12e6 / rate + 0.1))     # keep the copy under ~100 MB at high rates
+        for back in sorted({longest, 1.1 if longest > 1.1 else longest, 0.6}, reverse=True):
+            got = self.scrub.extract_iq(t1 - back, t1 - 0.1, f - 2 * bw, f + 2 * bw)
+            if got is not None and got[0].size >= 4096:
+                break
+        if got is None:
+            return None
+        iq, center, fs, _t = got
+        hw = getattr(e.source, "center_freq", None)
+        res = sigid.identify(iq, fs, center, f, notch_hz=hw, overloaded=bool(getattr(e, "overload", False)))
+        self._last_sigid = (float(res.get("freq") or f or 0.0), res)   # lockout tags
+        return res
+
+    @staticmethod
+    def _identified_lines(res: dict) -> list[str]:
+        from . import sigid
         lines = [sigid.summary_line(res), ""]
         for c in (res.get("candidates") or [])[:5]:
             lines.append(f"{c['confidence'] * 100:.0f}%  {c['name']}: {c['reason']}")
         for n in res.get("notes") or []:
             lines.append(f"Note: {n}")
-        QtWidgets.QMessageBox.information(self, "Signal identifier", "\n".join(lines))
+        return lines
+
+    def _show_identified(self, res: dict):
+        self._tell("Signal identifier", "\n".join(self._identified_lines(res)))
 
     # generic start/stop for the receivers on engine.extra
     def _stop_kind(self, kind: str, view):
@@ -662,7 +685,7 @@ class ReceiversMixin:
             rx = make(fs, chans)
         except Exception as e:  # noqa: BLE001
             self._extra_kind = None
-            QtWidgets.QMessageBox.warning(self, "Receiver", f"Couldn't start it:\n{e}")
+            self._tell_warn("Receiver", f"Couldn't start it:\n{e}")
             view.set_running(False)
             return
         self.engine.extra = rx
@@ -694,7 +717,7 @@ class ReceiversMixin:
                 self.status(f"The {p.name} is narrower than a HackRF, so it searches "
                             f"{(center - half) / 1e6:.1f}-{(center + half) / 1e6:.1f} MHz.", 10000)
         except ValueError as e:
-            QtWidgets.QMessageBox.information(self, "Weather balloons", str(e))
+            self._tell("Weather balloons", str(e))
             self.sonde.set_running(False)
             return
         self._start_planned("sonde", self.sonde, center, fs, chans, lambda fs_, ch: sonde.SondeReceiver(fs_, ch))
@@ -706,7 +729,7 @@ class ReceiversMixin:
         try:
             center, fs, planned = acars.plan_tuning(list(chans), self._rates())
         except ValueError as e:
-            QtWidgets.QMessageBox.information(self, "ACARS", f"Those channels don't fit in one tuning: {e}")
+            self._tell("ACARS", f"Those channels don't fit in one tuning: {e}")
             self.acars.set_running(False)
             return
         self._start_planned("acars", self.acars, center, fs, planned, lambda fs_, ch: acars.AcarsReceiver(fs_, ch),
@@ -810,7 +833,7 @@ class ReceiversMixin:
                           "bw": self._bandwidth(), "lna": lna, "vga": vga, "amp": amp,
                           "running": self.engine.source is not None, "receivers": self._remote_running(),
                           "receiver_labels": self.REMOTE_RECEIVERS, "modes": list(MODES),
-                          "status": self.statusBar().currentMessage()})
+                          "status": self.statusBar().currentMessage(), **self._extras_state()})
         if self._ticks % 30 == 0:
             self.remote_view.set_clients(r.clients())
             if r.clients():
@@ -839,25 +862,30 @@ class ReceiversMixin:
         elif cmd == "radio":
             self.start_btn.setChecked(bool(c.get("on")))
         elif cmd == "receiver":
-            name, on = c.get("name"), bool(c.get("on"))
-            running = self._remote_running().get(name)
-            if running is None or running == on:
-                return
-            if name == "adsb":
-                self.aircraft.set_running(on)
-                self.start_adsb() if on else self.stop_adsb()
-            elif name == "ais":
-                self.start_ais() if on else self.stop_ais()
-            elif name == "rid":
-                self.start_drones(self.drones_view.plan_key()) if on else self.stop_drones()
-            elif name == "lora":
-                self.start_lora(self.lora.selected_channels()) if on else self.stop_lora()
-            elif name == "sensors":
-                self.start_sensors(self.sensors.selected_frequency()) if on else self._stop_kind("ism", self.sensors)
-            elif name == "sonde":
-                self.start_sonde(self.sonde.requests()) if on else self._stop_kind("sonde", self.sonde)
-            elif name == "acars":
-                self.start_acars(self.acars.selected_channels()) if on else self._stop_kind("acars", self.acars)
+            self._set_receiver(c.get("name"), bool(c.get("on")))
+        else:
+            self._apply_extras(c)
+
+    def _set_receiver(self, name: str, on: bool):
+        """Start or stop one of REMOTE_RECEIVERS with the settings chosen in its tab."""
+        running = self._remote_running().get(name)
+        if running is None or running == on:
+            return
+        if name == "adsb":
+            self.aircraft.set_running(on)
+            self.start_adsb() if on else self.stop_adsb()
+        elif name == "ais":
+            self.start_ais() if on else self.stop_ais()
+        elif name == "rid":
+            self.start_drones(self.drones_view.plan_key()) if on else self.stop_drones()
+        elif name == "lora":
+            self.start_lora(self.lora.selected_channels()) if on else self.stop_lora()
+        elif name == "sensors":
+            self.start_sensors(self.sensors.selected_frequency()) if on else self._stop_kind("ism", self.sensors)
+        elif name == "sonde":
+            self.start_sonde(self.sonde.requests()) if on else self._stop_kind("sonde", self.sonde)
+        elif name == "acars":
+            self.start_acars(self.acars.selected_channels()) if on else self._stop_kind("acars", self.acars)
 
     def _show_on_map(self, lat: float, lon: float):
         self.tabs.setCurrentWidget(self.aircraft)
@@ -876,6 +904,7 @@ class ReceiversMixin:
         self.tabs.tabBar().setTabTextColor(i, QtGui.QColor("#ffb74d") if n else QtGui.QColor())
 
     def _on_alert(self, alert):
+        self._note_alert(alert)
         if self.alerts.sound_enabled():
             self.alerts.play_sound()
         if self.alerts.popup_enabled() and self.tray is not None:
@@ -996,7 +1025,7 @@ class ReceiversMixin:
             rx = LrptReceiver(src.sample_rate, offset + dop, mode=str(sat.get("lrpt_mode", "auto")))
         except Exception as e:  # noqa: BLE001
             self._extra_kind = None
-            QtWidgets.QMessageBox.warning(self, "Weather satellites", f"Couldn't start the picture decoder:\n{e}")
+            self._tell_warn("Weather satellites", f"Couldn't start the picture decoder:\n{e}")
             self.weather.set_running(None)
             return
         self._weather_sat = dict(sat, _offset=offset)
@@ -1030,7 +1059,7 @@ class ReceiversMixin:
         try:
             center, fs, planned = L.plan_tuning(list(chans), self._rates())
         except ValueError as e:
-            QtWidgets.QMessageBox.information(self, "LoRa", f"Those channels don't fit in one tuning: {e}")
+            self._tell("LoRa", f"Those channels don't fit in one tuning: {e}")
             self.lora.set_running(False)
             return
         src = self._start_extra("lora", center, fs, gains=(32, 30, False))
@@ -1045,7 +1074,7 @@ class ReceiversMixin:
             rx = L.LoraReceiver(fs, planned)
         except Exception as e:  # noqa: BLE001
             self._extra_kind = None
-            QtWidgets.QMessageBox.warning(self, "LoRa", f"Couldn't start the LoRa receiver:\n{e}")
+            self._tell_warn("LoRa", f"Couldn't start the LoRa receiver:\n{e}")
             self.lora.set_running(False)
             return
         self.engine.extra = rx

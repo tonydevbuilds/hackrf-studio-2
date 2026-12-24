@@ -88,6 +88,8 @@ class DecodersView(QtWidgets.QWidget):
         self.auto.toggled.connect(lambda on: self.settings.setValue("decoders_auto", "true" if on else "false"))
         g.addWidget(self.auto, 0, 0, 1, 3)
         self.checks: dict[str, QtWidgets.QCheckBox] = {}
+        self._modes = dict(MODES_FOR)
+        self._grid = g
         for i, name in enumerate(ALL):
             cb = QtWidgets.QCheckBox(LABELS[name])
             cb.toggled.connect(self._changed)
@@ -142,6 +144,27 @@ class DecodersView(QtWidgets.QWidget):
         self.set_mode("WFM")
 
     # ------------------------------------------------------------------
+    def add_plugin(self, p) -> None:
+        """A decoder from plugins.py: starts unticked."""
+        cb = QtWidgets.QCheckBox("🧩 " + p.label)
+        cb.toggled.connect(self._changed)
+        i = len(self.checks)
+        self.checks[p.key], self._modes[p.key] = cb, p.modes
+        self._grid.addWidget(cb, 1 + i // 3, i % 3)
+        if self.filter.findText(p.name) < 0:
+            self.filter.addItem(p.name)
+        self.set_mode(self.mode)
+
+    def remove_plugin(self, key: str) -> None:
+        cb = self.checks.pop(key, None)
+        if cb is None:
+            return
+        del self._modes[key]
+        cb.deleteLater()
+        for i, c in enumerate(self.checks.values()):    # close the gap
+            self._grid.addWidget(c, 1 + i // 3, i % 3)
+        self._changed()
+
     def enabled(self) -> set[str]:
         return {n for n, cb in self.checks.items() if cb.isChecked()}
 
@@ -152,9 +175,9 @@ class DecodersView(QtWidgets.QWidget):
     def set_mode(self, mode: str):
         self.mode = mode
         for n, cb in self.checks.items():
-            ok = mode in MODES_FOR[n]
+            ok = mode in self._modes[n]
             cb.setEnabled(ok)
-            cb.setToolTip("" if ok else f"Works when listening in {', '.join(sorted(MODES_FOR[n]))}")
+            cb.setToolTip("" if ok else f"Works when listening in {', '.join(sorted(self._modes[n]))}")
 
     def _show_picture_box(self):
         on = self.enabled()
@@ -166,6 +189,8 @@ class DecodersView(QtWidgets.QWidget):
         if not (self.auto.isChecked() or force):
             return
         for n, cb in self.checks.items():
+            if n.startswith("plugin:") and not force:
+                continue                    # only the user (or a macro) switches these
             cb.blockSignals(True)
             cb.setChecked(n in names)
             cb.blockSignals(False)

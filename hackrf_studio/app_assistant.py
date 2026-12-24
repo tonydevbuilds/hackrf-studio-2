@@ -1,11 +1,8 @@
 """The help assistant's place in the main window: the Ask panel, and what its buttons do."""
 from __future__ import annotations
 
-import time
-
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import sigid
 from .assistant import Context
 from .assistant_topics import CALLS, PAGES
 from .assistant_view import AssistantView
@@ -13,7 +10,7 @@ from .assistant_view import AssistantView
 
 class AssistantMixin:
     def _build_assistant(self):
-        self.assistant = AssistantView(self.settings, self._assistant_context, self._assistant_identify)
+        self.assistant = AssistantView(self.settings, self._assistant_context, self.measure_signal)
         self.assistant.actionRequested.connect(self.on_assistant_action)
         d = self.assistant_dock = QtWidgets.QDockWidget("Ask")
         d.setObjectName("assistant")
@@ -51,12 +48,6 @@ class AssistantMixin:
         page = self.tabs.tabText(self.tabs.currentIndex()).replace("&&", "&")
         return Context(float(e.listen_freq or 0.0), self.mode_combo.currentText(), e.source is not None,
                        bool(getattr(e, "overload", False)), page.lstrip("".join(c for c in page if ord(c) > 0x2000) + " "))
-
-    def _assistant_identify(self):
-        res = self.measure_signal()
-        if isinstance(res, dict):
-            self._last_sigid = (float(res.get("freq") or self.engine.listen_freq or 0.0), res)
-        return res
 
     # ---- what its buttons do ----------------------------------------------------------------
     def on_assistant_action(self, a):
@@ -116,25 +107,9 @@ class AssistantMixin:
             QtCore.QTimer.singleShot(2500, ring.deleteLater)
         QtCore.QTimer.singleShot(50, show)          # after the unfolded section has been laid out
 
-    # ---- measuring the tuned signal ---------------------------------------------------------
     def measure_signal(self):
         """sigid's measurements of the signal at the tuned frequency, or a sentence saying why there are none."""
-        e = self.engine
-        if e.source is None:
+        if self.engine.source is None:
             return "Start the radio first, then tune to the signal."
-        f = e.listen_freq
-        bw = max(25e3, float(self._bandwidth() or 25e3))
-        t1 = time.time()
-        # 2.5 s back, so short bursts (meters, remotes, sensors) are caught; shorter if that's all there is
-        got = None
-        rate = float(getattr(e.source, "sample_rate", 2e6) or 2e6)
-        longest = max(0.6, min(2.6, 12e6 / rate + 0.1))     # keep the copy under ~100 MB at high rates
-        for back in sorted({longest, 1.1 if longest > 1.1 else longest, 0.6}, reverse=True):
-            got = self.scrub.extract_iq(t1 - back, t1 - 0.1, f - 2 * bw, f + 2 * bw)
-            if got is not None and got[0].size >= 4096:
-                break
-        if got is None:
-            return "There's nothing recent to measure yet. Let the radio run a second and try again."
-        iq, center, fs, _t = got
-        return sigid.identify(iq, fs, center, f, notch_hz=getattr(e.source, "center_freq", None),
-                              overloaded=bool(getattr(e, "overload", False)))
+        return self._identify(self.engine.listen_freq) or ("There's nothing recent to measure yet. Let the radio run a "
+                                                           "second and try again.")

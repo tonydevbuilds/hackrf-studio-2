@@ -18,7 +18,8 @@ To build the .exe locally instead: run `tools\build_exe.bat` (after `setup_windo
 ```
 hackrf_studio/
   app.py            main window: controls, tuning logic, menus, start and stop
-  app_*.py          the rest of the main window, by subject: look, gpu, updates, receivers, drones, sweeps, radio
+  app_*.py          the rest of the main window, by subject: look, gpu, updates, receivers, drones, sweeps, radio,
+                    extras (mystery signal, macros, overnight log, plugins)
                     (mix-in classes; `self` is the window), and app_common.py for what they share
   transmit.py       what may be sent, the signals, and the sending thread; transmit_view.py is its tab.
                     Every limit is checked here: keep it that way
@@ -42,6 +43,9 @@ hackrf_studio/
   remotefinder.py   finds a remote's frequency; subfile.py + sub_view.py read Flipper .sub files
   antenna.py        antenna length calculator; sensormap.py puts weather sensors on the map
   autotune.py       Snap to signal / Jump to strongest (pure numpy, skips locked-out ranges)
+  macros.py         saved setups with a key (macros.json); macros_view.py is their dialog
+  nightlog.py       overnight log, taking turns, the summary; night_view.py has its windows
+  plugins.py        other people's decoders, off until that exact file is allowed; plugins_view.py; see PLUGINS.md
   lockout.py        auto-tune lockout list (tagged, saved to lockouts.json); lockout_view.py is its dialog
   catalog.py        the frequency list without GUI code (used by the app, scanner and Excel builder)
   views.py          spectrum + waterfall widget

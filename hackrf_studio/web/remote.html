@@ -63,6 +63,16 @@
       <button class="ctl" type="submit">Tune</button>
     </form>
     <div id="modes" class="row wrap"></div>
+    <div class="row">
+      <button id="snapBtn" class="ctl grow">Snap to signal</button>
+      <button id="mysteryBtn" class="ctl grow">Mystery signal</button>
+    </div>
+    <div id="mystery" class="hint" role="status"></div>
+  </section>
+
+  <section id="macroSec" class="hidden">
+    <h2>Macros</h2>
+    <div id="macros" class="row wrap"></div>
   </section>
 
   <section>
@@ -89,6 +99,17 @@
   <section id="recvSec" class="hidden">
     <h2>Receivers</h2>
     <div id="receivers"></div>
+  </section>
+
+  <section>
+    <h2>Overnight log</h2>
+    <div class="row"><button id="nightBtn" class="ctl grow">Start</button></div>
+    <div id="nightText" class="hint" role="status"></div>
+  </section>
+
+  <section id="logSec" class="hidden">
+    <h2>Decoded</h2>
+    <div id="log" class="list"></div>
   </section>
 
   <section>

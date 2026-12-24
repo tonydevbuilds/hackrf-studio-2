@@ -27,7 +27,8 @@ PAGES = {
     "history": "history", "firmware": "firmware", "remotefinder": "remote_finder", "transmit": "transmit",
 }
 CALLS = ("on_reset_radio", "on_gpu_dialog", "on_reset_layout", "open_replay", "on_create_desktop_icon",
-         "check_updates_now", "open_database", "on_antenna_calculator", "assistant_identify")
+         "check_updates_now", "open_database", "on_antenna_calculator", "on_mystery", "on_new_macro",
+         "on_macros", "on_night", "on_plugins", "assistant_identify")
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,26 @@ TOPICS: list[Topic] = [
       "whether it is steady or in bursts, and how it is modulated, and compare that with known signals. "
       "It is a good guess, not a certainty.",
       (("Identify what I'm tuned to", "call", "assistant_identify"),)),
+    T("mystery", "Go to the strongest signal and name it",
+      "mystery signal strongest around me what's out there surprise next guess",
+      "Press Mystery signal under Tuning, or I. The app goes to the strongest signal on screen, listens for a moment and "
+      "says what it probably is and how sure it is.\n"
+      "Next signal moves on to the next strongest. Lock out a station to have it skipped.",
+      (("Find a mystery signal", "call", "on_mystery"), ("Show me the button", "control", "mystery_btn"))),
+    T("macros", "Save a whole setup under one key",
+      "macro macros shortcut key hotkey ctrl setup save recall favorite quick switch",
+      "1. Set the app the way you like it: frequency, mode, gains, decoders.\n"
+      "2. Open Tools > Macros > Save the current setup as a macro, and give it a name.\n"
+      "3. Press its key, Ctrl+1 to Ctrl+9, to bring it all back.\n"
+      "Edit macros and keys renames or removes them. A macro never transmits.",
+      (("Save this setup", "call", "on_new_macro"), ("Edit macros", "call", "on_macros"))),
+    T("night", "Log what's on the air overnight",
+      "overnight night log sleep morning summary unattended leave running while away turns",
+      "1. Open Tools > Overnight log.\n"
+      "2. Tick what to listen to. The radio takes turns between them.\n"
+      "3. Set when to stop and press Start. Leave the app open. A laptop still sleeps if you close its lid.\n"
+      "In the morning a summary shows what was heard, when it was busiest and what was new.",
+      (("Open the overnight log", "call", "on_night"),)),
     # ---------------------------------------------------------------- maps and tracking
     T("adsb", "See planes on the map",
       "aircraft plane planes airplane flight adsb ads-b 1090 track radar helicopter jet map flights",
@@ -518,6 +539,12 @@ TOPICS: list[Topic] = [
       "panel missing lost disappeared layout reset window closed controls frequencies dock",
       "Tools > Reset layout puts every panel back. Click a heading in Controls to fold or unfold that part.",
       (("Reset the layout", "call", "on_reset_layout"),)),
+    T("plugins", "Add a decoder somebody else wrote",
+      "install plugin plugins extension add-on addon python script third party",
+      "A plugin can do anything on your PC, so only use ones you trust.\n"
+      "1. Open Tools > Plugins and open the folder. Put the plugin's .py file in it.\n"
+      "2. Tick the plugin and say yes. It then has its own tick box in the Decoders tab.",
+      (("Open Plugins", "call", "on_plugins"),)),
     T("gnuradio", "Use GNU Radio with the app",
       "gnu radio gnuradio flowgraph grc companion radioconda",
       "The GNU Radio menu holds ready-made flowgraphs you can edit or run on the radio. It needs radioconda "

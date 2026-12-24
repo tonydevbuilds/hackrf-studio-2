@@ -294,7 +294,7 @@ The **Trunking** section follows trunked radio systems the way a Bearcat scanner
 
 # 8. Tools
 
-The **Tools** section holds alerts, the phone remote and firmware updates. The Tools tab turns orange when an alert is waiting.
+The **Tools** section (the tab on the right) holds alerts, the phone remote and firmware updates. The Tools tab turns orange when an alert is waiting.
 
 **Alerts**
 
@@ -307,8 +307,34 @@ The **Tools** section holds alerts, the phone remote and firmware updates. The T
 
 1. Click **Phone remote**, then **Turn on remote access**.
 2. Scan the QR code with your phone. The phone must be on the same Wi-Fi.
-3. Type the PIN shown on the PC. Your phone can now tune, listen and see the waterfall.
+3. Type the PIN shown on the PC. Your phone can now tune, listen and see the waterfall, use your macros and start the overnight log. It can't transmit.
 4. **New PIN** changes the PIN. Tick **Turn on when HackRF Studio starts** to have it ready every time.
+
+**Mystery signal**
+
+1. While the radio runs, click **Mystery signal** under Tuning, or press **I**.
+2. The app goes to the strongest signal, listens for a moment and says what it probably is and how sure it is.
+3. **Next signal** moves on to the next strongest one.
+
+**Macros: one key for a whole setup**
+
+1. Set the app the way you like it: frequency, mode, gains, decoders.
+2. Open the **Tools** menu at the top, then **Macros**, then **Save the current setup as a macro…**, and give it a name.
+3. Press its key (Ctrl+1 for the first one) to bring it all back.
+
+**Overnight log**
+
+1. Open the **Tools** menu, then **Overnight log…**
+2. Tick what to listen to. The radio takes turns between them.
+3. Set when to stop, then click **Start**. Leave the app open. A laptop still sleeps if you close its lid.
+4. In the morning a summary shows what was heard, when it was busiest and what was new. The full log is in the **Overnight** folder of your recordings.
+
+**Plugins**
+
+A plugin is a decoder somebody else wrote. It can do anything on your PC, so only use ones you trust.
+
+1. Open the **Tools** menu, then **Plugins…**, then open the folder and put the plugin's file in it.
+2. Tick the plugin and say yes. It then has its own tick box in the **Decoders** tab.
 
 **Firmware updates**
 
