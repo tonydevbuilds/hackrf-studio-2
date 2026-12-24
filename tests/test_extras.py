@@ -13,7 +13,6 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["APPDATA"] = os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ.setdefault("HACKRF_STUDIO_NO_SHORTCUTS", "1")
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox")
 
 import numpy as np  # noqa: E402
@@ -205,7 +204,17 @@ def test_in_the_app():
     P.folder = lambda: docs
     QtWidgets.QMessageBox.question = staticmethod(lambda *a, **k: QtWidgets.QMessageBox.No)
     from hackrf_studio.app import MainWindow
-    w = MainWindow()
+    before = os.environ.get("HACKRF_STUDIO_NO_SHORTCUTS")
+    os.environ["HACKRF_STUDIO_NO_SHORTCUTS"] = "1"
+    try:
+        _use_the_app(MainWindow(), app, docs)
+    finally:                                                # other test files in the same run look at it
+        os.environ.pop("HACKRF_STUDIO_NO_SHORTCUTS")
+        if before is not None:
+            os.environ["HACKRF_STUDIO_NO_SHORTCUTS"] = before
+
+
+def _use_the_app(w, app, docs):
     w.dir_edit.setText(tempfile.mkdtemp())
     w.macros.clear()
     w._macros_path = os.path.join(tempfile.mkdtemp(), "macros.json")

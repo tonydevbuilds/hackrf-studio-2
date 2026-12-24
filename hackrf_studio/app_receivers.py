@@ -218,7 +218,7 @@ class ReceiversMixin:
         self.restoreState(state)
         for d in self.findChildren(QtWidgets.QDockWidget):
             d.setFloating(False)
-            d.show()
+            d.setVisible(d is not self.assistant_dock)      # the Ask panel opens on request
         self.resize(size)
         self.apply_style_layout()
         scr = (self.screen() or QtGui.QGuiApplication.primaryScreen()).availableGeometry()
@@ -621,14 +621,11 @@ class ReceiversMixin:
         d.show()
 
     def identify_here(self):
-        if self.engine.source is None:
-            self._tell("Identify", "Start the radio first, then tune to the signal.")
-            return
-        res = self._identify(self.engine.listen_freq)
-        if res is None:
-            self.status("No recent IQ to identify yet: let the radio run a second and try again.", 8000)
-            return
-        self._show_identified(res)
+        res = self.measure_signal()
+        if isinstance(res, dict):
+            self._show_identified(res)
+        else:
+            self._tell("Identify", res)
 
     def _identify(self, f: float) -> dict | None:
         """What sigid makes of the last few seconds at `f`; None without enough of them."""
