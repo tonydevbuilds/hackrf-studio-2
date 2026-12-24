@@ -378,7 +378,7 @@ def _num(x, lo, hi) -> bool:
             and lo <= x <= hi)
 
 
-def validate_command(msg: Any, modes=DEFAULT_MODES, receivers=()) -> dict | None:
+def validate_command(msg: Any, modes=DEFAULT_MODES, receivers=(), macros=()) -> dict | None:
     """A clean copy of an app command from a phone, or None if anything is off.
 
     tune {freq}                 Hz, FREQ_MIN..FREQ_MAX
@@ -388,6 +388,9 @@ def validate_command(msg: Any, modes=DEFAULT_MODES, receivers=()) -> dict | None
     radio {on}                  start/stop the radio
     receiver {name, on}         name must be a key of the latest state's "receivers"
     preset {freq, mode?, bw?, name?}
+    snap {} / mystery {}        nearest signal / go to the strongest and identify it
+    macro {index, name}         one of the latest state's "macros"
+    night {on}                  overnight log, with the settings last used on the PC
     """
     if not isinstance(msg, dict) or not isinstance(msg.get("cmd"), str):
         return None
@@ -416,9 +419,16 @@ def validate_command(msg: Any, modes=DEFAULT_MODES, receivers=()) -> dict | None
                 return None
             out["amp"] = msg["amp"]
         return out if len(out) > 1 else None
-    if cmd == "radio":
+    if cmd in ("snap", "mystery"):
+        return {"cmd": cmd}
+    if cmd == "macro":
+        i, name = msg.get("index"), msg.get("name")
+        if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(macros) and macros[i] == name:
+            return {"cmd": "macro", "index": i, "name": name}
+        return None
+    if cmd in ("radio", "night"):
         on = msg.get("on")
-        return {"cmd": "radio", "on": on} if isinstance(on, bool) else None
+        return {"cmd": cmd, "on": on} if isinstance(on, bool) else None
     if cmd == "receiver":
         name, on = msg.get("name"), msg.get("on")
         if isinstance(name, str) and name in receivers and isinstance(on, bool):
@@ -1207,7 +1217,9 @@ class RemoteServer:
         if not c.take_token():
             return
         recv = self._state.get("receivers")
-        clean = validate_command(msg, self._modes(), tuple(recv) if isinstance(recv, dict) else ())
+        macros = self._state.get("macros")
+        clean = validate_command(msg, self._modes(), tuple(recv) if isinstance(recv, dict) else (),
+                                 macros if isinstance(macros, list) else ())
         if clean is None:
             c.enqueue_text(json.dumps({"type": "error", "msg": "Command not accepted"}))
             return

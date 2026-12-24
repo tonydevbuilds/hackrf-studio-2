@@ -191,7 +191,42 @@
     $('vgaOut').textContent = $('vga').value;
     for (const b of $('modes').children) b.classList.toggle('sel', b.dataset.mode === state.mode);
     renderReceivers();
+    renderExtras();
   }
+  const seen = {};
+  function lines(id, list, make) {            // rebuild a list only when it changed
+    const a = Array.isArray(list) ? list.filter((x) => typeof x === 'string') : [];
+    const key = JSON.stringify(a);
+    if (seen[id] === key) return a;
+    seen[id] = key;
+    $(id).replaceChildren(...a.map(make));
+    return a;
+  }
+  function renderExtras() {
+    $('mystery').textContent = typeof state.mystery === 'string' ? state.mystery : '';
+    show('macroSec', lines('macros', state.macros, (name, i) => {
+      const b = document.createElement('button');
+      b.className = 'ctl';
+      b.textContent = name;
+      b.addEventListener('click', () => cmd({ cmd: 'macro', index: i, name: name }));
+      return b;
+    }).length > 0);
+    const n = state.night && typeof state.night === 'object' ? state.night : {};
+    $('nightBtn').textContent = n.on ? 'Stop and show the summary' : 'Start';
+    $('nightBtn').classList.toggle('on', !!n.on);
+    $('nightText').textContent = (n.on ? 'Running until ' + n.until + '. ' : '') + (typeof n.text === 'string' ? n.text : '');
+    const box = $('log'), atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 5;
+    show('logSec', lines('log', state.log, (text) => {
+      const d = document.createElement('div');
+      d.className = 'sub';
+      d.textContent = text;
+      return d;
+    }).length > 0);
+    if (atEnd) box.scrollTop = box.scrollHeight;
+  }
+  $('snapBtn').addEventListener('click', () => cmd({ cmd: 'snap' }));
+  $('mysteryBtn').addEventListener('click', () => cmd({ cmd: 'mystery' }));
+  $('nightBtn').addEventListener('click', () => cmd({ cmd: 'night', on: !(state.night && state.night.on) }));
   function buildModes() {
     const box = $('modes');
     box.textContent = '';
