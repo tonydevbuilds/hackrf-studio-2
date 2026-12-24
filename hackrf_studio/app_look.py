@@ -53,6 +53,8 @@ class LookMixin:
             return ("fpv_auto",)
         if e.video is not None and self._video_hz is not None:
             return ("video", self._video_hz)
+        if e.scanner is not None:
+            return ("scan",)
         return ("listen", self.engine.listen_freq)
 
     def on_reset_radio(self, keep_gains: bool = False, delay_ms: int = 700, quiet: bool = False):
@@ -104,6 +106,8 @@ class LookMixin:
                 self.start_meters()
             elif kind == "video":
                 self.start_video(mode[1])
+            elif kind == "scan":                  # e.g. after a USB stall: scan what the Scanner tab has picked
+                self.scanner_view.run_btn.setChecked(True)
             else:
                 self.start_btn.setChecked(True)
                 if self.engine.source is not None:

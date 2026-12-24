@@ -132,7 +132,10 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
         self._scan_current = None
 
         self._build_controls()
-        self.scanner_view = ScannerView(self.presets.groups, self.settings)
+        self.scanner_view = ScannerView(self.presets.groups, self.settings,
+                                        log_folder=lambda: os.path.join(self.dir_edit.text(), "Scanner logs"),
+                                        radio_busy=self._scan_blocker)
+        self.scanner_view.scheduleNote.connect(lambda m: self.status(m, 15000))
         self.scanner_view.startRequested.connect(self.start_scan)
         self.scanner_view.stopRequested.connect(self.stop_scan)
         self.scanner_view.tuneRequested.connect(self.on_scan_hit_tune)
@@ -807,7 +810,19 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
             self.presets.add_user(Preset(f, mode, name.strip(), bw=self._bandwidth()))
 
     # ---- scanner ---------------------------------------------------------------
+    def _scan_blocker(self) -> str:
+        """Why a scheduled scan mustn't start the radio now ("" = it may)."""
+        if getattr(self, "_updating", False):
+            return "the app is updating, or the radio's firmware is being read or written"
+        if getattr(self, "night", None) is not None:
+            return "the overnight log is taking turns with the radio"
+        return ""
+
     def start_scan(self, sc: Scanner):
+        if getattr(self, "_updating", False):      # never start the radio while an update downloads
+            self.status(self.start_btn.toolTip() or "The radio stays off during the update.", 8000)
+            self.scanner_view.set_running(None)
+            return
         self._stop_extra()
         src = self.engine.source
         if isinstance(src, FileSource):

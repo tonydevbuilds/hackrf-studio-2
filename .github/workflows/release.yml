@@ -69,6 +69,8 @@ jobs:
           python tests/test_update_result.py
           python tests/test_layout_cleanup.py
           python tests/test_explain.py
+          python tests/test_scan_schedule.py
+          python tests/test_signal_library.py
           python tests/test_flipper.py
           python tests/test_hamdecoders.py
           python tests/test_transmit.py

@@ -648,7 +648,9 @@ class ReceiversMixin:
             return None
         iq, center, fs, _t = got
         hw = getattr(e.source, "center_freq", None)
-        res = sigid.identify(iq, fs, center, f, notch_hz=hw, overloaded=bool(getattr(e, "overload", False)))
+        from . import siglib_view
+        res = sigid.identify(iq, fs, center, f, notch_hz=hw, overloaded=bool(getattr(e, "overload", False)),
+                             library=siglib_view.library())          # My signals: what you've saved before
         self._last_sigid = (float(res.get("freq") or f or 0.0), res)   # lockout tags
         return res
 
@@ -663,7 +665,11 @@ class ReceiversMixin:
         return lines
 
     def _show_identified(self, res: dict):
-        self._tell("Signal identifier", "\n".join(self._identified_lines(res)))
+        if getattr(self, "night", None) is not None:   # nobody there: log it, no dialog
+            self._tell("Signal identifier", "\n".join(self._identified_lines(res)))
+            return
+        from . import siglib_view
+        siglib_view.show_result(self, res, notify=lambda m: self.status(m, 8000))   # + Save to My signals…
 
     # generic start/stop for the receivers on engine.extra
     def _stop_kind(self, kind: str, view):
