@@ -28,7 +28,7 @@ PAGES = {
 }
 CALLS = ("on_reset_radio", "on_gpu_dialog", "on_reset_layout", "open_replay", "on_create_desktop_icon",
          "check_updates_now", "open_database", "on_antenna_calculator", "on_mystery", "on_new_macro",
-         "on_macros", "on_night", "on_plugins", "assistant_identify")
+         "on_macros", "on_night", "on_plugins", "assistant_identify", "on_my_signals", "on_3d_waterfall")
 
 
 @dataclass(frozen=True)
@@ -113,6 +113,15 @@ TOPICS: list[Topic] = [
       "A higher sample rate checks more channels at once. You can also ask me, for example "
       "\"scan marine\" or \"scan 118 to 137 AM\".",
       (("Open the Scanner", "page", "scanner"),)),
+    T("schedule", "Scan on a schedule while you're away",
+      "schedule scheduled timer time away later tonight every day daily automatic unattended log scan while i sleep",
+      "The Scanner can start and stop by itself and write down every hit.\n"
+      "1. Open Scanner and find Scan on a schedule.\n"
+      "2. Press Add…, pick every day or one date, a from and to time, and the group to scan. A to time earlier "
+      "than the from time runs overnight.\n"
+      "3. Leave the app open. Every hit goes into a daily file: Open logs shows them.\n"
+      "It never starts the radio during an update or while the overnight log is running.",
+      (("Open the Scanner", "page", "scanner"),)),
     T("survey", "See what's on the air across a wide range",
       "survey sweep wide everything whole band what is around me near me spectrum analyzer strongest signals busy",
       "Band survey sweeps a big range and lists the strongest signals.\n"
@@ -140,6 +149,15 @@ TOPICS: list[Topic] = [
       "whether it is steady or in bursts, and how it is modulated, and compare that with known signals. "
       "It is a good guess, not a certainty.",
       (("Identify what I'm tuned to", "call", "assistant_identify"),)),
+    T("mysignals", "Teach the app a signal you know",
+      "my signals library save signal teach learn remember recognise recognize name known garage doorbell my own",
+      "Once you know what a signal is, save it, and next time it's the first answer: \"Looks like your saved "
+      "signal …\".\n"
+      "1. Identify the signal, or press Mystery signal.\n"
+      "2. Press Save to My signals… and give it a name.\n"
+      "3. Save it again another time under the same name. Each example teaches it how that signal varies.\n"
+      "My signals… lists them to rename, delete or export. Only the signal's shape is kept, never a code.",
+      (("Open My signals", "call", "on_my_signals"),)),
     T("mystery", "Go to the strongest signal and name it",
       "mystery signal strongest around me what's out there surprise next guess",
       "Press Mystery signal under Tuning, or I. The app goes to the strongest signal on screen, listens for a moment and "
@@ -449,6 +467,14 @@ TOPICS: list[Topic] = [
       "center middle spike line dc constant always there won't go away",
       "That thin line at the exact center is made by the HackRF itself. Every radio of this type has it. It isn't "
       "a station, and the app keeps it out of the channel you listen to."),
+    T("wf3d", "See the waterfall in 3D",
+      "3d three d landscape mountains terrain gpu graphics card fly orbit rotate big window",
+      "The GPU edition draws the waterfall as a 3D landscape on the graphics card.\n"
+      "1. Under Display, set Scope to 3D waterfall.\n"
+      "2. Drag with the mouse to turn it, use the wheel to zoom, or tick Orbit.\n"
+      "3. Detail and rows set how fine and how deep it is. Height sets the peaks.\n"
+      "4. Press ⛶ to open it in its own big window.",
+      (("Show the 3D waterfall", "call", "on_3d_waterfall"),)),
     T("display", "Make the waterfall clearer",
       "bright dim washed out waterfall display colors contrast brightness dark bright floor ceiling fft smooth see nothing blue "
       "3d palette",

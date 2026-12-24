@@ -74,6 +74,10 @@ class ExtrasMixin:
     def _show_mystery(self, res: dict):
         box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, "Mystery signal", self._mystery_text, parent=self)
         box.setInformativeText("\n".join(self._identified_lines(res)))
+        from . import siglib
+        if not siglib.can_save(res):                       # teach it: My signals
+            box.addButton("Save to My signals…", QtWidgets.QMessageBox.ActionRole).clicked.connect(
+                lambda: self._save_to_my_signals(res))
         mode = LISTEN_AS.get(res.get("modulation") or "")
         if mode is not None and mode != self.mode_combo.currentText():
             box.addButton(f"Listen as {mode}", QtWidgets.QMessageBox.ActionRole).clicked.connect(

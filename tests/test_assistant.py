@@ -193,7 +193,7 @@ def test_button_names_in_the_answers_exist():
         Start finding|Name this remote|Open .sub file|Turn on transmit|My own remote|Send|Stop sending|Windows Location|
         Save current|Frequency correction|RF amp|Mute|Squelch|Floor|Ceiling|Hold|Skip|Lock out|Any signal|
         Hidden cameras|Wi-Fi hotspots|End-of-Train|Railroad channels|Activity|Remote frequency finder|Answers from|Mystery signal|Macros|
-        Save the current setup as a macro|Edit macros and keys|Overnight log|Plugins"""
+        Save the current setup as a macro|Edit macros and keys|Overnight log|Plugins|Scan on a schedule|Add…|Open logs"""
     missing = [n for n in re.sub(r"\s+", " ", names).split("|") if n.strip().lower() not in shown]
     assert not missing, missing
 

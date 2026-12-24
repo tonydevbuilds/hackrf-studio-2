@@ -661,6 +661,29 @@ class ReceiversMixin:
             lines.append(f"Note: {n}")
         return lines
 
+    def on_my_signals(self):
+        """My signals: the signals you've named, to see, rename, delete or export."""
+        from . import siglib_view
+        siglib_view.LibraryDialog(self, siglib_view.library()).exec()
+
+    def _save_to_my_signals(self, res: dict):
+        from . import siglib_view
+        lib = siglib_view.library()
+        name = siglib_view.ask_name(self, res, lib)
+        if name:
+            siglib_view.save_result(self, res, lib, name, notify=lambda m: self.status(m, 8000))
+
+    def on_3d_waterfall(self):
+        """Show the 3D waterfall in the first scope (GPU edition)."""
+        combo = getattr(getattr(self, "display", None), "scope", None)
+        i = combo.findData("3d") if combo is not None else -1
+        if i < 0:
+            self.status("The 3D waterfall is in the GPU edition (HackRF Studio 2 GPU).", 8000)
+            return
+        combo.setCurrentIndex(i)
+        if hasattr(self, "_point_at"):
+            self._point_at(combo)
+
     def _show_identified(self, res: dict):
         if getattr(self, "night", None) is not None:   # nobody there: log it, no dialog
             self._tell("Signal identifier", "\n".join(self._identified_lines(res)))
