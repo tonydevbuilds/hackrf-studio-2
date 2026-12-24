@@ -47,6 +47,10 @@ hackrf_studio/
   views.py          spectrum + waterfall widget
   aircraft_view.py  Leaflet map (aircraft, ships, APRS, drones) + tables
   decoders_view.py  Decoders tab
+  assistant.py      the help assistant without GUI: question → answer and buttons; assistant_topics.py is what it knows
+                    (add a Topic when you add a feature), txlaw.py answers "can I transmit on...?"
+  localai.py        the optional small AI: pinned downloads, llama-server on 127.0.0.1, prompts
+  assistant_view.py the Ask panel; app_assistant.py is its place in the main window
   presets_view.py   frequency list panel with right-click actions
   updater.py        GitHub Releases update check + self-install; checks on the next start that it worked
   presets.json      built-in frequency list (edit freely)

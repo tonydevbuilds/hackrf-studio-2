@@ -220,7 +220,7 @@ class ReceiversMixin:
         self.restoreState(state)
         for d in self.findChildren(QtWidgets.QDockWidget):
             d.setFloating(False)
-            d.show()
+            d.setVisible(d is not self.assistant_dock)      # the Ask panel opens on request
         self.resize(size)
         self.apply_style_layout()
         scr = (self.screen() or QtGui.QGuiApplication.primaryScreen()).availableGeometry()
@@ -623,29 +623,11 @@ class ReceiversMixin:
         d.show()
 
     def identify_here(self):
-        from . import sigid
-        e = self.engine
-        if e.source is None:
-            QtWidgets.QMessageBox.information(self, "Identify", "Start the radio first, then tune to the signal.")
-            return
-        f = e.listen_freq
-        bw = max(25e3, float(self._bandwidth() or 25e3))
-        t1 = time.time()
-        # 2.5 s back, so short bursts (meters, remotes, sensors) are caught; shorter if that's all there is
-        got = None
-        rate = float(getattr(e.source, "sample_rate", 2e6) or 2e6)
-        longest = max(0.6, min(2.6, 12e6 / rate + 0.1))     # keep the copy under ~100 MB at high rates
-        for back in sorted({longest, 1.1 if longest > 1.1 else longest, 0.6}, reverse=True):
-            got = self.scrub.extract_iq(t1 - back, t1 - 0.1, f - 2 * bw, f + 2 * bw)
-            if got is not None and got[0].size >= 4096:
-                break
-        if got is None:
-            self.status("No recent IQ to identify yet: let the radio run a second and try again.", 8000)
-            return
-        iq, center, fs, _t = got
-        hw = getattr(e.source, "center_freq", None)
-        self._show_identified(sigid.identify(iq, fs, center, f, notch_hz=hw,
-                                             overloaded=bool(getattr(e, "overload", False))))
+        res = self.measure_signal()
+        if isinstance(res, dict):
+            self._show_identified(res)
+        else:
+            QtWidgets.QMessageBox.information(self, "Identify", res)
 
     def _show_identified(self, res: dict):
         from . import sigid

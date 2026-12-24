@@ -38,6 +38,7 @@ from .app_receivers import ReceiversMixin
 from .app_drones import DronesMixin
 from .app_sweeps import SweepsMixin
 from .app_radio import RadioMixin
+from .app_assistant import AssistantMixin
 
 
 STEPS = [("1 kHz", 1e3), ("5 kHz", 5e3), ("6.25 kHz", 6.25e3), ("8.33 kHz", 8.333e3),
@@ -63,7 +64,7 @@ class FrequencyBox(QtWidgets.QDoubleSpinBox):
 
 
 class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin, SweepsMixin, RadioMixin,
-                 QtWidgets.QMainWindow):
+                 AssistantMixin, QtWidgets.QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"{edition.APP_NAME} {__version__}")
@@ -144,6 +145,7 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
         if os.path.isfile(ICON):
             self.setWindowIcon(QtGui.QIcon(ICON))
         self._build_menu()
+        self._build_assistant()
         self._build_status()
         self._default_layout = (self.saveState(), self.size())
         self._load_settings()
@@ -514,6 +516,8 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
         self.grc_menu.aboutToShow.connect(self._fill_grc_menu)
         self._fill_grc_menu()
         h = mb.addMenu("&Help")
+        h.addAction("Ask the assistant (F1)", lambda: self.open_assistant())
+        h.addSeparator()
         h.addAction("Check for updates…", lambda: self.check_updates(quiet=False))
         h.addAction("Release notes on GitHub", lambda: QtGui.QDesktopServices.openUrl(
             QtCore.QUrl(updater.RELEASES_PAGE)))
@@ -997,6 +1001,7 @@ class MainWindow(LookMixin, GpuMixin, UpdatesMixin, ReceiversMixin, DronesMixin,
             ev.ignore()
             return
         self._stop_transmit()
+        self.assistant.shutdown()
         self.stop_flowgraph()
         if getattr(self, "tv", None) is not None:
             self.tv.stop()

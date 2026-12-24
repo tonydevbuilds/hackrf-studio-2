@@ -355,6 +355,15 @@ You need an amateur radio license to send on the ham bands. Transmit is off ever
 
 # 10. Looks, panels and fixes
 
+**Ask the assistant**
+
+1. Click **💬 Ask** at the top right, or press **F1**.
+2. Type a question in your own words, such as "how do I see planes", "what is this signal", "scan marine" or "can I transmit on 146.52".
+3. The buttons under an answer do it for you: open the tab, tune, or start the scan. Nothing happens until you press one, and none of them transmits.
+4. **Answers from** switches between two kinds of help. **Built-in guide (no AI)** is instant. **Small AI on this PC** understands looser questions, and needs one 2.5 GB download first. After that it works offline.
+5. The small AI can be wrong. When it matters, trust the buttons and this guide.
+6. The **⋯** button clears the chat or removes the small AI again.
+
 **Change the look**
 
 1. **Style** changes the layout and how controls are drawn: Professional, Standard, Dispatch console, Military, Hacker, Steampunk, Analog, three Vintage looks and Starship bridge console. The app always starts in Professional.
