@@ -13,7 +13,7 @@ from . import __version__, edition, updater
 
 class UpdatesMixin:
     def check_updates(self, quiet: bool):
-        if getattr(self, "_checking", False):
+        if getattr(self, "_checking", False) or (quiet and self.night is not None):
             return
         self._checking = True
         if not quiet:

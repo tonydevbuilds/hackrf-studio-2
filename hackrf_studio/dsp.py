@@ -297,6 +297,7 @@ class Demodulator:
         self.squelch_db = -200.0
         self.level_db = -200.0
         self._agc = 1.0
+        self.channel = None                    # the last block of the tuned channel at if_rate (plugins)
         self.audio_gain = 1.0                  # AGC gain applied to the last block (decoders undo it)
         self.mpx: np.ndarray | None = None     # last FM discriminator output (decoders tap this)
         self.envelope: np.ndarray | None = None  # last AM envelope at if_rate (the VOR decoder taps this)
@@ -372,6 +373,7 @@ class Demodulator:
                 x = None
         if x is None:
             x = self.chain.process(self.mixer.process(iq))
+        self.channel = x
         if x.size == 0:
             return np.zeros(0, np.float32)
         p = float(np.mean(np.abs(x) ** 2)) + 1e-20

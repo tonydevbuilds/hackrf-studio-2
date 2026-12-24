@@ -693,6 +693,8 @@ def _rank(res: dict, near: list, sc: dict) -> list[dict]:
         out.append({"name": name, "confidence": round(max(0.02, min(0.98, s)), 2),
                     "reason": "; ".join(why) + f" ({note})"})
     for p in near:
+        if p.is_range and p.name.startswith("Find "):   # an instruction for the scanner, not a signal's name
+            continue
         mods = _PRESET_MODE_TO_MOD.get(p.mode, set())
         mod_s = max((sc.get(m, 0.0) for m in mods), default=0.0) / best_mod_score
         s = 0.3 + 0.35 * mod_s + (0.1 if not p.is_range else 0.0)

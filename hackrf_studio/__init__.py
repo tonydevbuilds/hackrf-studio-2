@@ -2,4 +2,4 @@
 
 The original HackRF Studio (0.x) only receives and lives in tonydevbuilds/hackrf-studio.
 """
-__version__ = "2.0.0"
+__version__ = "2.1.0"

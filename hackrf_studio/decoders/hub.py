@@ -145,10 +145,20 @@ class DecoderHub:
         self.ais = AisTracker()
         self.state: dict[str, str] = {}      # latest RDS name/text, tone code, ... for the GUI
         self._failed: set[str] = set()
+        self.plugins: dict[str, object] = {}  # key -> plugins.Plugin that is switched on
+        self._cost: dict[str, list] = {}      # plugin key -> [seconds of radio, seconds it took]
 
     # ---- GUI thread ---------------------------------------------------------
     def set_enabled(self, names) -> None:
-        self.enabled = frozenset(n for n in names if n in ALL)
+        self.enabled = frozenset(n for n in names if n in ALL or n in self.plugins)
+
+    def add_plugin(self, p) -> None:
+        self.plugins = {**self.plugins, p.key: p}       # replaced, not changed: the radio thread reads it
+        self._failed.discard(p.key)
+
+    def remove_plugin(self, key: str) -> None:
+        self.enabled = self.enabled - {key}
+        self.plugins = {k: p for k, p in self.plugins.items() if k != key}
 
     def take_events(self) -> list[tuple]:
         with self._lock:
@@ -196,8 +206,12 @@ class DecoderHub:
         self._drop_all()
         self.state.clear()
         mode, rate = demod.mode, demod.if_rate
+        plugins = self.plugins
         for name in self.enabled:
-            if mode not in MODES_FOR[name]:
+            if name in plugins:
+                self._build_plugin(plugins[name], mode, rate)
+                continue
+            if mode not in MODES_FOR.get(name, ()):
                 continue
             if name == "RDS":
                 self.active[name] = RdsDecoder(rate, self.emit)
@@ -221,6 +235,41 @@ class DecoderHub:
                                      "FAX": WefaxDecoder}[name](AUDIO_RATE, self.emit)
         self._built_for = (id(demod), mode, demod.bandwidth, self.enabled)
 
+    def _build_plugin(self, p, mode: str, rate: float) -> None:
+        if mode not in p.modes or p.key in self._failed:
+            return
+        try:
+            dec = p.decoder(AUDIO_RATE if p.input == "audio" else rate,
+                            lambda text, *_: self.emit(p.name, " ".join(str(text).split())[:500]))
+        except Exception as e:  # noqa: BLE001 - someone else's code
+            self._plugin_failed(p, f"{type(e).__name__}: {e}")
+            return
+        self._cost[p.key] = [0.0, 0.0]
+        self.active[p.key] = dec
+
+    def _plugin_failed(self, p, why: str) -> None:
+        self.active.pop(p.key, None)
+        self._failed.add(p.key)
+        self.emit("Error", f"Plugin {p.name} stopped: {why}")
+
+    def _run_plugin(self, p, dec, demod, audio) -> None:
+        x = {"audio": audio, "fm": demod.mpx, "iq": demod.channel}[p.input]
+        if x is None or not x.size:
+            return
+        t = time.perf_counter()
+        try:
+            dec.process(x.copy())               # its own copy, so it can't change what others hear
+        except Exception as e:  # noqa: BLE001
+            self._plugin_failed(p, f"{type(e).__name__}: {e}")
+            return
+        c = self._cost[p.key]
+        c[0] += x.size / (AUDIO_RATE if p.input == "audio" else demod.if_rate)
+        c[1] += time.perf_counter() - t
+        if c[0] >= 5.0:
+            if c[1] > 0.5 * c[0]:
+                self._plugin_failed(p, "it is too slow and would hold up the radio")
+            self._cost[p.key] = [0.0, 0.0]
+
     def process(self, demod, audio) -> None:
         if not self.enabled:
             if self.active:
@@ -231,7 +280,12 @@ class DecoderHub:
         if key != self._built_for:
             self._build(demod)
         mpx = demod.mpx
+        plugins = self.plugins
         for name, dec in list(self.active.items()):
+            if name.startswith("plugin:"):
+                if name in plugins:
+                    self._run_plugin(plugins[name], dec, demod, audio)
+                continue
             try:
                 if name in ("RDS", "TONES", "APRS", "SAME"):
                     if mpx is not None:

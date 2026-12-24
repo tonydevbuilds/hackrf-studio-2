@@ -108,7 +108,7 @@ class DronesMixin:
                 self._mode_gains(32, 30, False)
             rx = RemoteIdReceiver(self.drone_tracker, plan)
         if len(rx.missing) == 2:
-            QtWidgets.QMessageBox.warning(self, "Remote ID", "The Bluetooth and Wi-Fi receivers aren't installed "
+            self._tell_warn("Remote ID", "The Bluetooth and Wi-Fi receivers aren't installed "
                                           "in this copy of the app.")
             self.drones_view.set_running(False)
             self.aircraft.set_rid_running(False)
