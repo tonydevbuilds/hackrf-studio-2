@@ -338,6 +338,15 @@ def _self_test(out_path: str) -> int:
             return f"CuPy {cupy.__version__}, CUDA libraries and {len(mods)} lazy modules bundled"
         check("CuPy and CUDA libraries", cuda_bundle)
 
+        def gl_bundle():
+            import OpenGL
+            from OpenGL import GL  # noqa: F401 - loads opengl32.dll; no context is needed for that
+            from hackrf_studio import wf3d
+            if not wf3d.HAVE_GL:
+                raise RuntimeError("hackrf_studio.wf3d couldn't load OpenGL")
+            return f"PyOpenGL {OpenGL.__version__} (3D waterfall on the graphics card)"
+        check("OpenGL for the 3D waterfall", gl_bundle)
+
         def gpu_device():
             from hackrf_studio import accel
             i = accel.info()

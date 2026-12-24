@@ -28,6 +28,7 @@ dependencies:
   - libcufft
   - cuda-nvrtc
   - cuda-cudart
+  - pyopengl               # the 3D waterfall is drawn by the graphics card (wf3d.py)
   - pip
   - pip:
       - PySide6>=6.6         # Qt GUI, includes Qt WebEngine for the aircraft map

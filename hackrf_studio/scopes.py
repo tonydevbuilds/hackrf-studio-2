@@ -20,11 +20,9 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import displays as D
 
-try:                                   # 3D waterfall: OpenGL if PyOpenGL is installed
-    import pyqtgraph.opengl as gl      # noqa: F401
-    HAVE_GL = True
+try:                                   # 3D waterfall: on the graphics card if PyOpenGL is installed
+    from .wf3d import HAVE_GL
 except Exception:  # noqa: BLE001 - no PyOpenGL / no OpenGL driver: the 2.5D drawing instead
-    gl = None
     HAVE_GL = False
 
 
@@ -543,81 +541,135 @@ class RidgeWidget(QtWidgets.QWidget):
 
 
 class Waterfall3DScope(_Scope):
+    """The 3D waterfall. On the graphics card (wf3d.py: shaders, millions of triangles, orbit,
+    a big pop-out window) when OpenGL works; otherwise the 2.5D drawing above."""
     kind = "3d"
     uses_spectra = True
 
     def __init__(self, area):
         super().__init__(area)
+        self._lut = None
+        self._lo, self._hi = -100.0, -40.0
+        self.view3d = None
+        self.big = None
+        self.ridge = None
+        self._rows: list[np.ndarray] = []
+        self.note = QtWidgets.QLabel("")
+        self.note.setStyleSheet("color:#8a96a8;")
+        self.note.setWordWrap(True)
+        if HAVE_GL:
+            try:
+                from .wf3d import Waterfall3DView
+                self.view3d = Waterfall3DView(self._settings())
+                self.view3d.failed.connect(self._gpu_failed)
+                self.view3d.big_btn.clicked.connect(self.open_big)
+                self.lay.addWidget(self.view3d, 1)
+            except Exception as e:  # noqa: BLE001 - no OpenGL context: 2.5D drawing
+                self.view3d = None
+                self.note.setText(f"3D on the graphics card isn't available ({e}); showing the simple drawing.")
+        if self.view3d is None:
+            self._use_ridge()
+        self.lay.addWidget(self.note)
+
+    @staticmethod
+    def _settings():
+        try:
+            from . import edition
+            return edition.settings()
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _use_ridge(self):
+        if self.ridge is not None:
+            return
         self.depth = QtWidgets.QSpinBox()
-        self.depth.setRange(10, 200)
+        self.depth.setRange(10, 80)
         self.depth.setSuffix(" rows")
         self.depth.setValue(60)
         self.depth.setToolTip("How many spectra deep the 3D waterfall is")
-        self.head.addWidget(QtWidgets.QLabel("3D (OpenGL)" if HAVE_GL else "3D"))
+        self.head.addWidget(QtWidgets.QLabel("3D"))
         self.head.addWidget(self.depth)
         self.head.addStretch(1)
-        self.cols = 384
-        self._rows: list[np.ndarray] = []
-        self._lut = None
-        self._lo, self._hi = -100.0, -40.0
-        self.surface = None
-        if HAVE_GL:
-            try:
-                self.glw = gl.GLViewWidget()
-                self.glw.setCameraPosition(distance=2.6, elevation=28, azimuth=-80)
-                self.surface = gl.GLSurfacePlotItem(shader=None, computeNormals=False, smooth=False)
-                self.surface.scale(2.0 / self.cols, 2.0 / 60, 0.6)
-                self.surface.translate(-1, -1, 0)
-                self.glw.addItem(self.surface)
-                self.lay.addWidget(self.glw, 1)
-            except Exception:  # noqa: BLE001 - no OpenGL context: 2.5D drawing
-                self.surface = None
-        if self.surface is None:
-            self.ridge = RidgeWidget()
-            self.lay.addWidget(self.ridge, 1)
+        self.ridge = RidgeWidget()
+        self.ridge.lut = self._lut
+        if self.skin is not None:
+            self.ridge.bg = QtGui.QColor(self.skin.plot_bg)
+        self.lay.insertWidget(1, self.ridge, 1)
+
+    def _gpu_failed(self, why: str):
+        if self.view3d is not None:
+            self.view3d.setVisible(False)
+        self.note.setText(f"The graphics card couldn't draw the 3D waterfall ({why}). Showing the simple drawing; "
+                          "an up-to-date graphics driver usually fixes this.")
+        self._use_ridge()
+
+    def open_big(self):
+        from .wf3d import Waterfall3DWindow
+        if self.big is None:
+            self.big = Waterfall3DWindow(self._settings())
+            if self._lut is not None:
+                self.big.view.set_lut(self._lut)
+            if self.skin is not None:
+                self.big.view.set_background(self.skin.plot_bg)
+            for r in self.view3d.item.history()[-self.big.view.item.rows:]:   # start with what's on screen
+                self.big.view.push(r)
+        self.big.show()
+        self.big.raise_()
+        self.big.activateWindow()
+
+    def _views(self):
+        out = []
+        if self.view3d is not None and self.ridge is None:      # (the ridge takes over if the card fails)
+            out.append(self.view3d)
+        if self.big is not None and self.big.isVisible():
+            out.append(self.big.view)
+        return out
 
     def set_lut(self, lut):
         self._lut = lut
-        if self.surface is None:
+        if self.ridge is not None:
             self.ridge.lut = lut
+        for v in (self.view3d, self.big.view if self.big else None):
+            if v is not None:
+                v.set_lut(lut)
 
     def apply_skin(self, skin):
         super().apply_skin(skin)
-        if self.surface is None:
+        if self.ridge is not None:
             self.ridge.bg = QtGui.QColor(skin.plot_bg)
             self.ridge.update()
-        else:
-            self.glw.setBackgroundColor(skin.plot_bg)
+        for v in (self.view3d, self.big.view if self.big else None):
+            if v is not None:
+                v.set_background(skin.plot_bg)
 
     def set_levels(self, lo, hi):
         self._lo, self._hi = lo, hi
 
     def band_changed(self):
         self._rows = []
+        for v in (self.view3d, self.big.view if self.big else None):
+            if v is not None:
+                v.clear()
 
     def refresh(self, ctx, spectra):
-        depth = self.depth.value() if self.surface is not None else min(self.depth.value(), 80)
-        if spectra:                                  # one row per refresh: a steady scroll
-            row = D.pool_bins(np.mean(np.asarray(spectra[-4:], np.float32), axis=0), self.cols)
+        if not spectra:
+            return
+        avg = np.mean(np.asarray(spectra[-4:], np.float32), axis=0)      # one row per refresh: a steady scroll
+        z = np.clip((avg - self._lo) / max(1e-6, self._hi - self._lo), 0, 1)
+        span = None
+        src = getattr(ctx.engine, "source", None) if ctx is not None else None
+        fc, fs = getattr(src, "center_freq", None), getattr(src, "sample_rate", None)
+        if fc and fs:
+            span = (float(fc) - float(fs) / 2, float(fc) + float(fs) / 2)
+        for v in self._views():
+            v.push(D.pool_bins(z, v.item.cols), span)
+        if self.ridge is not None and self.ridge.isVisible():
+            row = D.pool_bins(z, 384)
             if self._rows and self._rows[-1].size != row.size:
                 self._rows = []
             self._rows.append(row)
-        self._rows = self._rows[-depth:]
-        if not self._rows:
-            return
-        z = np.clip((np.asarray(self._rows) - self._lo) / max(1e-6, self._hi - self._lo), 0, 1)
-        if self.surface is None:
-            self.ridge.set_rows(z if z.shape[0] <= 60 else z[-60:])
-            return
-        lut = self._lut if self._lut is not None else (np.linspace(0, 255, 256)[:, None] * [1, 1, 1]).astype(np.uint8)
-        cols = lut[(z * (len(lut) - 1)).astype(int)].astype(np.float32) / 255.0
-        rgba = np.concatenate([cols, np.ones(z.shape + (1,), np.float32)], axis=-1)
-        # GLSurfacePlotItem: z[x, y]
-        self.surface.setData(x=np.arange(z.shape[1], dtype=np.float32), y=np.arange(z.shape[0], dtype=np.float32),
-                             z=z.T.astype(np.float32), colors=np.ascontiguousarray(rgba.transpose(1, 0, 2)))
-        self.surface.resetTransform()
-        self.surface.scale(2.0 / z.shape[1], 2.0 / max(1, z.shape[0]), 0.6)
-        self.surface.translate(-1, -1, 0)
+            self._rows = self._rows[-self.depth.value():]
+            self.ridge.set_rows(np.asarray(self._rows))
 
 
 SCOPE_CLASSES = {c.kind: c for c in (OscScope, ConstellationScope, PersistenceScope, AudioScope,

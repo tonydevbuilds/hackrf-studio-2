@@ -61,7 +61,10 @@ if GPU:
     # nvmath: conda-forge's CuPy 14.3+ does its FFTs through nvmath-python's cuFFT bindings
     # (0.10.0 shipped without it: "No module named 'nvmath.bindings.cycufft'"), and CuPy/nvmath import
     # cuda.core, whose _build_info extension 0.11.0 shipped without ("This cuda.core has not been built").
-    for pkg in ("cupy", "cupyx", "cupy_backends", "fastrlock", "cuda.bindings", "cuda.pathfinder", "cuda.core", "nvmath"):
+    # OpenGL (PyOpenGL): the 3D waterfall is drawn by the graphics card (wf3d.py); without it the app
+    # fell back to a flat 2.5D drawing on every PC (0.9-2.1).
+    for pkg in ("cupy", "cupyx", "cupy_backends", "fastrlock", "cuda.bindings", "cuda.pathfinder", "cuda.core", "nvmath",
+                "OpenGL"):
         try:
             d, b, h = collect_all(pkg)
         except Exception as e:  # noqa: BLE001
@@ -71,6 +74,7 @@ if GPU:
         binaries += b
         gpu_hidden += h
     gpu_hidden += ["graphlib"]          # stdlib module CuPy imports lazily
+    gpu_hidden += ["pyqtgraph.opengl", "hackrf_studio.wf3d"]   # the 3D waterfall
     # Modules CuPy's compiled code imports by name (nvmath.*, cuda.bindings.*): bundle them and list
     # them for the bundle's --self-test, so a missing one fails the build instead of the user's PC.
     import re, importlib, importlib.util
