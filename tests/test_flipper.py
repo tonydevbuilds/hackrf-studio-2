@@ -263,7 +263,7 @@ def test_views():
     f.sim.SIGNALS = f.sim.SIGNALS + [(390.0, 0.2, 45)]
     for _ in range(8):
         f._tick()
-    assert f.big.text().startswith("390.0"), f.big.text()
+    assert abs(float(f.big.text().split()[0]) - 390.0) < 0.1, f.big.text()     # the sweep's step is 0.1 MHz
     f._name()
     assert not f.is_running() and abs(asked[0] - 390e6) < 0.2e6
 
