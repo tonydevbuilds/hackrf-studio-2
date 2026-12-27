@@ -235,6 +235,7 @@ def test_simulator_meters():
     from hackrf_studio import sources
     c, fs, ch = M.plan_tuning([2e6, 12.5e6])
     src = sources.SimulatedSource(fs, c)
+    src.rng = np.random.default_rng(1)                       # the same noise every time
     rx = M.MeterReceiver(fs, ch, threaded=False)
     n = int(fs * 0.05)
     real_sleep = sources.time.sleep
@@ -251,7 +252,8 @@ def test_simulator_meters():
     assert protos == {"SCM", "SCM+", "IDM", "R900"}, protos
     for proto, mid, _t, start, f in M.SIM_METERS:
         es = [e for e in got if e["protocol"] == proto]
-        assert all(e["id"] == mid and abs(e["freq_hz"] - f) < 30e3 and e["consumption"] >= start for e in es)
+        wrong = [e for e in es if e["id"] != mid or abs(e["freq_hz"] - f) >= 30e3 or e["consumption"] < start]
+        assert not wrong, wrong
 
 
 # --------------------------------------------------------------------------
